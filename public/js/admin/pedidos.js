@@ -43,7 +43,7 @@ export async function render(tela) {
     $('#lista').innerHTML = vistos.map(p => `
       <button class="card pedido" data-id="${p.id}">
         <div><b>#${p.numero} · ${esc(p.comprador)}</b>
-          <div class="muted">${quando(p.criado_em)} · ${p.recebimento === 'entrega' ? 'Entrega' : 'Retirada'} · ${p.pedido_itens.length} item(ns)</div></div>
+          <div class="muted">${quando(p.criado_em)} · ${p.recebimento === 'entrega' ? 'Entrega' : 'Retirada'} · ${p.pedido_itens.length} item(ns)${p.valor_pago != null ? ' · <b>pago no site</b>' : ''}</div></div>
         <div style="text-align:right"><b>${brl(totalDe(p))}</b><br><span class="st ${p.status}">${STATUS[p.status]}</span></div>
       </button>`).join('') || '<p class="muted">Nenhum pedido encontrado.</p>';
     $$('#lista [data-id]').forEach(b => b.onclick = () => detalhe(pedidos.find(p => p.id === b.dataset.id), tela));
@@ -60,7 +60,29 @@ function mensagem(p, taxa) {
     entrega: !entrega ? 'retirada na loja' : taxa === null ? 'a calcular' : brl(taxa),
     total: brl(Number(p.subtotal) + (taxa || 0)) + (entrega && taxa === null ? ' + entrega' : ''),
   };
-  return cfg.mensagem_cobranca.replace(/\{(\w+)\}/g, (m, k) => k in valores ? valores[k] : m);
+  // Pago no site: a mensagem confirma o pagamento e cobra só a entrega.
+  if (p.valor_pago != null) {
+    return `Oi, ${valores.nome}! Recebemos o pagamento das etiquetas do pedido nº ${p.numero} 💜` +
+      (entrega ? `\n${taxa === null ? 'Vamos calcular a taxa de entrega.' : taxa > 0 ? `Falta só a taxa de entrega: ${brl(taxa)}.` : 'A entrega é por nossa conta.'}` : '\nAvisamos quando estiver pronto para retirada.');
+  }
+  const link = cfg.pagamento_online ? `${location.origin}/pagamento?pedido=${p.chave}` : '';
+  valores.link = link;
+  const texto = cfg.mensagem_cobranca.replace(/\{(\w+)\}/g, (m, k) => k in valores ? valores[k] : m);
+  return link && !cfg.mensagem_cobranca.includes('{link}') ? `${texto}\n\nPague as etiquetas por aqui: ${link}` : texto;
+}
+
+// Situação no Mercado Pago, quando houver.
+function situacaoMP(p) {
+  if (p.valor_pago != null) {
+    return `Pago no site: ${brl(p.valor_pago)} em ${quando(p.pago_em)}` +
+      (p.mp_status_detail === 'partially_refunded' ? ' (com reembolso parcial)' : '') +
+      (p.status === 'cancelado' ? '. ATENÇÃO: pedido cancelado e pago, avalie o reembolso.' : '');
+  }
+  if (!p.mp_order_id) return '';
+  const nomes = { refunded: 'Reembolsado', charged_back: 'Contestado pelo cliente (chargeback)', processing: 'Em análise', failed: 'Pagamento recusado', canceled: 'Cobrança expirada ou cancelada' };
+  if (p.mp_status_detail === 'valor_divergente') return 'ATENÇÃO: valor pago menor que o pedido. Confira no Mercado Pago.';
+  if (p.mp_status_detail === 'refunded') return 'Mercado Pago: Reembolsado';
+  return `Mercado Pago: ${nomes[p.mp_status] || 'Aguardando pagamento'}`;
 }
 
 function detalhe(p, tela) {
@@ -72,6 +94,7 @@ function detalhe(p, tela) {
         <div class="muted">${quando(p.criado_em)}</div>
         <div>${entrega ? `Entrega: ${esc([e.rua, e.numero, e.complemento, e.bairro, e.cidade, e.cep].filter(Boolean).join(', '))}` : 'Retirada na loja'}</div>
         ${p.observacoes ? `<div class="alerta">${esc(p.observacoes)}</div>` : ''}</div>
+      ${situacaoMP(p) ? `<div class="alerta">${esc(situacaoMP(p))}</div>` : ''}
       <div class="rolar"><table>
         <tr><th>Item</th><th>Nome impresso</th></tr>
         ${p.pedido_itens.map(i => `<tr>
@@ -87,7 +110,7 @@ function detalhe(p, tela) {
       <h3 id="total"></h3>
       <div class="linha">
         <button class="btn" id="salvar">Salvar</button>
-        <a class="btn zap" id="zap" target="_blank" rel="noopener">Cobrar no WhatsApp</a>
+        <a class="btn zap" id="zap" target="_blank" rel="noopener">${p.valor_pago != null ? 'Avisar no WhatsApp' : 'Cobrar no WhatsApp'}</a>
         <button class="btn sec" id="copiar">Copiar mensagem</button>
         <button class="btn perigo mini" id="excluir">Excluir</button>
       </div>
@@ -103,9 +126,13 @@ function detalhe(p, tela) {
 
   $('#copiar').onclick = () => navigator.clipboard.writeText(mensagem(p, taxa())).then(() => aviso('Mensagem copiada.'));
   $('#salvar').onclick = async () => {
-    const ok = await db(sb.from('pedidos').update({
-      status: $('#st').value, taxa_entrega: taxa(), anotacao_interna: $('#nota').value,
-    }).eq('id', p.id), 'Pedido salvo.');
+    // Só envia o que foi mexido, para não desfazer um pagamento que chegou com a tela aberta.
+    const mudou = {};
+    if ($('#st').value !== p.status) mudou.status = $('#st').value;
+    if (taxa() !== (p.taxa_entrega === null ? null : Number(p.taxa_entrega))) mudou.taxa_entrega = taxa();
+    if ($('#nota').value !== p.anotacao_interna) mudou.anotacao_interna = $('#nota').value;
+    if (!Object.keys(mudou).length) return modal.close();
+    const ok = await db(sb.from('pedidos').update(mudou).eq('id', p.id), 'Pedido salvo.');
     if (ok) { modal.close(); render(tela); }
   };
   $('#excluir').onclick = async () => {

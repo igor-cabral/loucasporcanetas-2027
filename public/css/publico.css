@@ -1,4 +1,4 @@
-.topo{display:flex;justify-content:space-between;align-items:center;padding:14px 0;gap:12px}
+.topo{display:flex;justify-content:space-between;align-items:center;padding-top:14px;padding-bottom:14px;gap:12px}
 .topo img{height:64px}
 .hero{display:grid;gap:26px;align-items:center;text-align:center;padding:12px 0 40px}
 .hero .logo{width:min(360px,82%);margin:0 auto}

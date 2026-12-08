@@ -27,6 +27,11 @@ if (sb) {
   ]);
 
   const c = cfg.data;
+  if (c?.pagamento_online) {
+    $('#txtPagar').textContent = 'Pagamento pelo Mercado Pago, na hora do pedido.';
+    $('#passoPagar').innerHTML = '<h3>Pague online</h3><p>Na hora, pelo Mercado Pago.</p>';
+    $('#faqPagar').textContent = 'Sim. Ao confirmar o pedido, você paga as etiquetas pelo Mercado Pago. Se escolher entrega, a taxa é cobrada depois pelo WhatsApp.';
+  }
   if (c) {
     if (encerrado(c)) {
       $$('.cta').forEach(el => el.hidden = true);

@@ -1,0 +1,10 @@
+project_id = "afwanzwsqdwdjjajazld"
+
+# O site público e o Mercado Pago não enviam login. Cada função faz a própria validação.
+[functions.criar-pagamento]
+verify_jwt = false
+entrypoint = "./functions/criar-pagamento/index.js"
+
+[functions.mp-webhook]
+verify_jwt = false
+entrypoint = "./functions/mp-webhook/index.js"

@@ -39,6 +39,29 @@ Abrir os arquivos com duplo clique não funciona.
 2. **Produtos:** crie o tema, envie as fotos e adicione etiquetas e kits.
 3. Faça um pedido de teste e depois exclua em **Pedidos**.
 
+## Pagamento online (Mercado Pago)
+
+Checkout Pro com a API de Orders. O cliente paga **as etiquetas**; a taxa de entrega é cobrada depois.
+
+1. **Supabase > SQL Editor:** rode `supabase/03_mercadopago.sql`.
+2. **Mercado Pago > Suas integrações:** crie a aplicação (Checkout Pro) na conta da loja.
+3. **Supabase > Edge Functions > Secrets:** cadastre
+   - `MP_ACCESS_TOKEN` (comece com o de **teste**)
+   - `SITE_URL` (endereço do site, ex.: `https://seusite.com.br`)
+   - `MP_WEBHOOK_SECRET` (aparece no passo 5)
+4. Publique as funções, na pasta do projeto:
+   ```bash
+   npx supabase login
+   npx supabase functions deploy --project-ref afwanzwsqdwdjjajazld --use-api
+   ```
+5. **Mercado Pago > Webhooks > Configurar notificações:** URL
+   `https://afwanzwsqdwdjjajazld.supabase.co/functions/v1/mp-webhook`, evento **Order**.
+   Configure nos modos teste e produção e copie a chave secreta para `MP_WEBHOOK_SECRET`.
+6. No painel, em **Ajustes**, marque **Cobrar online no pedido**.
+7. Teste com uma conta de teste de comprador. Depois troque o token e a chave pelos de produção.
+
+O Access Token e a chave do webhook ficam **somente** nos Secrets. Nunca no código ou no GitHub.
+
 ## Como funciona
 - **Preço:** por folha (etiqueta) ou por kit. As opções de quantidade são editáveis em cada produto.
 - **Pedidos antigos:** guardam nome, tamanho e preço do momento da reserva.

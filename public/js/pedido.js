@@ -188,6 +188,8 @@ function telaDados() {
 }
 
 // ---------- 4. Confirmar ----------
+const rotulo = () => cfg.pagamento_online ? 'Confirmar pedido' : 'Confirmar reserva';
+
 function telaRevisao() {
   etapa(3);
   const d = estado.dados, e = d.endereco, entrega = d.recebimento === 'entrega';
@@ -201,11 +203,13 @@ function telaRevisao() {
           : 'Retirada na loja'}</p>
         ${d.observacoes ? `<p class="muted">${esc(d.observacoes)}</p>` : ''}
       </div>
-      <p class="alerta">Nenhum pagamento é feito aqui. Entraremos em contato pelo WhatsApp para cobrar${entrega ? ' e informar a taxa de entrega' : ''}.</p>
+      <p class="alerta">${cfg.pagamento_online
+        ? `Depois de confirmar, você paga as etiquetas pelo Mercado Pago.${entrega ? ' A taxa de entrega é cobrada depois, pelo WhatsApp.' : ''}`
+        : `Nenhum pagamento é feito aqui. Entraremos em contato pelo WhatsApp para cobrar${entrega ? ' e informar a taxa de entrega' : ''}.`}</p>
       <label class="opcao"><input type="checkbox" id="ok">Conferi os nomes e autorizo o contato pelo WhatsApp.</label>
       <input class="hp" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
     </div>
-    ${barra(entrega ? 'Total + entrega a calcular' : 'Total', total(), 'Confirmar reserva', 'confirmar',
+    ${barra(entrega ? 'Total + entrega a calcular' : 'Total', total(), rotulo(), 'confirmar',
       '<button class="btn sec" id="voltar">Voltar</button>')}`;
 
   $('#voltar').onclick = telaDados;
@@ -220,9 +224,14 @@ function telaRevisao() {
     } });
     if (error) {
       botao.disabled = false;
-      botao.textContent = 'Confirmar reserva';
+      botao.textContent = rotulo();
       // P0001 = mensagem escrita por nós no banco; o resto é falha técnica
       return aviso(error.code === 'P0001' ? error.message : 'Não foi possível enviar. Verifique a internet e tente de novo.', true);
+    }
+    if (cfg.pagamento_online) {
+      sessionStorage.removeItem('lpc');
+      location.assign(`/pagamento?pedido=${encodeURIComponent(estado.chave)}`);
+      return;
     }
     telaSucesso(data, entrega);
   };
@@ -255,6 +264,9 @@ tela.addEventListener('click', e => {
   if (img) { $('img', zoom).src = img.src; zoom.showModal(); }
 });
 zoom.onclick = () => zoom.close();
+
+// se o navegador restaurar a página depois do pagamento, começa um pedido novo
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 async function iniciar() {
   if (!configurado) { tela.innerHTML = '<p class="alerta">Falta configurar o Supabase em js/config.js.</p>'; return; }
