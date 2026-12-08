@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel | Loucas por Canetas</title>
+<link rel="icon" href="/img/icone.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<main id="login" class="login" hidden>
+  <form class="card pilha" id="formLogin">
+    <img src="/img/logo.png" alt="Loucas por Canetas">
+    <div><label for="email">E-mail</label><input id="email" type="email" required autocomplete="username"></div>
+    <div><label for="senha">Senha</label><input id="senha" type="password" required autocomplete="current-password"></div>
+    <button class="btn">Entrar</button>
+  </form>
+</main>
+<div id="app" hidden>
+  <header class="nav">
+    <div class="wrap linha entre">
+      <nav id="abas">
+        <button data-aba="pedidos">Pedidos</button>
+        <button data-aba="produtos">Produtos</button>
+        <button data-aba="producao">Produção</button>
+        <button data-aba="ajustes">Ajustes</button>
+      </nav>
+      <button class="btn sec mini" id="sair">Sair</button>
+    </div>
+  </header>
+  <main class="wrap" id="tela"></main>
+</div>
+<dialog id="modal"></dialog>
+<script type="module" src="/js/admin/app.js"></script>
+</body>
+</html>
