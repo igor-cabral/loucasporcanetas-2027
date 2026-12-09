@@ -39,28 +39,25 @@ Abrir os arquivos com duplo clique não funciona.
 2. **Produtos:** crie o tema, envie as fotos e adicione etiquetas e kits.
 3. Faça um pedido de teste e depois exclua em **Pedidos**.
 
-## Pagamento online (Mercado Pago)
+## Pagamento no site (Mercado Pago)
 
-Checkout Pro com a API de Orders. O cliente paga **as etiquetas**; a taxa de entrega é cobrada depois.
+Pix e cartão (débito ou crédito à vista) sem sair do site, com a API de Orders.
+**Com o pagamento ligado, o pedido só aparece no painel depois de aprovado.**
+Enquanto isso ele fica no navegador do cliente e, no banco, como rascunho escondido
+(necessário para o aviso do Pix confirmar mesmo com a página fechada). Rascunhos somem após 3 dias.
 
-1. **Supabase > SQL Editor:** rode `supabase/03_mercadopago.sql`.
-2. **Mercado Pago > Suas integrações:** crie a aplicação (Checkout Pro) na conta da loja.
-3. **Supabase > Edge Functions > Secrets:** cadastre
-   - `MP_ACCESS_TOKEN` (comece com o de **teste**)
-   - `SITE_URL` (endereço do site, ex.: `https://seusite.com.br`)
-   - `MP_WEBHOOK_SECRET` (aparece no passo 5)
-4. Publique as funções, na pasta do projeto:
+1. **Supabase > SQL Editor:** rode `supabase/03_mercadopago.sql` inteiro (rode de novo se já rodou antes).
+2. **Supabase > Edge Functions > Secrets:** `MP_ACCESS_TOKEN` e `MP_WEBHOOK_SECRET`.
+3. Publique as funções:
    ```bash
-   npx supabase login
    npx supabase functions deploy --project-ref afwanzwsqdwdjjajazld --use-api
    ```
-5. **Mercado Pago > Webhooks > Configurar notificações:** URL
-   `https://afwanzwsqdwdjjajazld.supabase.co/functions/v1/mp-webhook`, evento **Order**.
-   Configure nos modos teste e produção e copie a chave secreta para `MP_WEBHOOK_SECRET`.
-6. No painel, em **Ajustes**, marque **Cobrar online no pedido**.
-7. Teste com uma conta de teste de comprador. Depois troque o token e a chave pelos de produção.
+4. **Mercado Pago > Webhooks** (modos teste e produção), evento **Order**:
+   `https://afwanzwsqdwdjjajazld.supabase.co/functions/v1/mp-webhook`
+5. **Mercado Pago:** cadastre uma chave Pix na conta da loja.
+6. Painel do site > **Ajustes:** cole a **Public Key** e marque **Cobrar no site**.
 
-O Access Token e a chave do webhook ficam **somente** nos Secrets. Nunca no código ou no GitHub.
+Public Key, Access Token e webhook precisam ser do **mesmo ambiente** (todos de teste ou todos de produção).
 
 ## Como funciona
 - **Preço:** por folha (etiqueta) ou por kit. As opções de quantidade são editáveis em cada produto.

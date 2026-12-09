@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin">
 <title>Pagamento | Loucas por Canetas</title>
 <link rel="icon" href="/img/icone.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap">
@@ -13,7 +13,23 @@
 </head>
 <body>
 <header class="wrap topo"><a href="/"><img src="/img/logo.png" alt="Loucas por Canetas"></a></header>
-<main class="wrap"><div class="card sucesso" id="tela" aria-live="polite"><p>Carregando seu pedido…</p></div></main>
+<main class="wrap pagar">
+  <div class="card sucesso" id="tela" aria-live="polite"><p>Carregando…</p></div>
+  <div id="checkout" hidden>
+    <div class="card">
+      <h2>Pagamento</h2>
+      <p id="valor"></p>
+      <p class="muted" id="aviso"></p>
+    </div>
+    <div class="metodos" role="group" aria-label="Forma de pagamento">
+      <button type="button" class="opcao" data-metodo="pix" aria-pressed="true">Pix</button>
+      <button type="button" class="opcao" data-metodo="cartao" aria-pressed="false">Cartão de crédito ou débito</button>
+    </div>
+    <div class="card" id="pix"></div>
+    <div class="card" id="cartao" hidden><div id="cardBrick"></div></div>
+    <p><a href="/pedido">Voltar e alterar o pedido</a></p>
+  </div>
+</main>
 <script type="module" src="/js/pagamento.js"></script>
 </body>
 </html>

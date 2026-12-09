@@ -19,6 +19,7 @@ export async function buscarPedidos() {
   const tudo = [];
   for (let de = 0; ; de += 1000) {
     const parte = await db(sb.from('pedidos').select('*, pedido_itens(*)')
+      .neq('status', 'aguardando') // não pagos ficam escondidos
       .order('criado_em', { ascending: false }).range(de, de + 999));
     if (!parte) return null;
     tudo.push(...parte);

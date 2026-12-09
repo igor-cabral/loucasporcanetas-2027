@@ -33,3 +33,13 @@ section{padding:26px 0}
 .sucesso{text-align:center;padding:40px 18px}
 .sucesso img{width:260px;margin:0 auto 18px}
 .hp{position:absolute;left:-9999px}
+.pagar{max-width:600px;padding-bottom:40px}
+#checkout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#valor{font-size:1.8rem;font-weight:900;color:var(--roxo)}
+.metodos{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+.metodos button{font:inherit;font-weight:800;justify-content:center;text-align:center}
+.metodos button[aria-pressed=true]{border-color:var(--rosa);background:#fdeaf4;box-shadow:0 0 0 1px var(--rosa)}
+#pix{text-align:center}
+#pix .qr{width:230px;margin:0 auto 14px}
+#pix textarea{font-size:13px;margin-bottom:10px;resize:none;word-break:break-all}
+#pix input{margin-bottom:10px}

@@ -31,14 +31,70 @@ async function buscar(db, chave) {
   return data;
 }
 
-// corpo: { chave, consultar? }  ->  [status HTTP, resposta]
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const RECUSAS = {
+  insufficient_amount: 'Cartão sem limite ou saldo suficiente.',
+  card_insufficient_amount: 'Cartão sem limite ou saldo suficiente.',
+  bad_filled_card_data: 'Confira os dados do cartão.',
+  required_call_for_authorize: 'Autorize a compra com o seu banco e tente de novo.',
+  card_disabled: 'Cartão desativado. Fale com o banco ou use outro.',
+  high_risk: 'Pagamento não aprovado por segurança. Tente com Pix.',
+};
+
+async function criarOrder(p, pagamentoMP, payer, idempotencia, { env, fetch }) {
+  if (!env.MP_ACCESS_TOKEN) throw new Error('Falta o secret MP_ACCESS_TOKEN');
+  const valor = Number(p.subtotal).toFixed(2);
+  const r = await fetch(API, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`,
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': idempotencia,
+    },
+    body: JSON.stringify({
+      type: 'online',
+      processing_mode: 'automatic',
+      total_amount: valor,
+      external_reference: p.id,
+      payer,
+      transactions: { payments: [{ amount: valor, ...pagamentoMP }] },
+    }),
+  });
+  const corpo = await r.json().catch(() => ({}));
+  const order = corpo.data?.id ? corpo.data : corpo;
+  // 402 = o pagamento foi processado e recusado
+  if (r.status === 402) return { recusada: true, order };
+  if (!r.ok || !order.id) throw new Error(`Mercado Pago ${r.status}: ${JSON.stringify(corpo)}`);
+  return { recusada: order.status === 'failed', order };
+}
+
+async function guardar(db, p, order, extra = {}) {
+  const { error } = await db.from('pedidos').update({
+    mp_order_id: order.id, mp_status: order.status, mp_status_detail: order.status_detail,
+    link_criado_em: new Date().toISOString(), ...extra,
+  }).eq('id', p.id);
+  if (error) throw new Error(error.message);
+}
+
+const resumir = p => ({
+  numero: p.numero,
+  total: Number(p.subtotal),
+  entrega: p.recebimento === 'entrega',
+  pago: p.valor_pago !== null,
+  processando: p.mp_status === 'processing',
+  cancelado: p.status === 'cancelado',
+  semEmail: !p.email,
+});
+
+// corpo: { chave, consultar } | { chave, metodo: 'pix' } | { chave, metodo: 'cartao', token, ... }
 export async function pagamento(corpo, deps) {
-  const { db, env, fetch } = deps;
+  const { db } = deps;
   const chave = corpo?.chave;
   if (!UUID.test(chave || '')) return [400, { erro: 'Link de pagamento inválido.' }];
 
   let p = await buscar(db, chave);
-  if (!p) return [404, { erro: 'Pedido não encontrado.' }];
+  if (!p) return [404, { erro: 'Pedido não encontrado. Volte e confirme de novo.' }];
 
   // Confere no Mercado Pago antes de responder (cobre aviso atrasado).
   if (p.mp_order_id && p.valor_pago === null) {
@@ -46,62 +102,58 @@ export async function pagamento(corpo, deps) {
     p = await buscar(db, chave);
   }
 
-  const resumo = {
-    numero: p.numero,
-    total: Number(p.subtotal),
-    entrega: p.recebimento === 'entrega',
-    pago: p.valor_pago !== null,
-    processando: p.mp_status === 'processing',
-    cancelado: p.status === 'cancelado',
-  };
-  const podePagar = !resumo.pago && !resumo.processando && ['novo', 'cobrado'].includes(p.status);
+  const resumo = resumir(p);
+  const podePagar = !resumo.pago && !resumo.processando && ['aguardando', 'novo', 'cobrado'].includes(p.status);
   if (corpo.consultar || !podePagar) return [200, resumo];
 
   const { data: cfg } = await db.from('configuracoes').select('pagamento_online').single();
-  if (!cfg?.pagamento_online) return [403, { erro: 'O pagamento online está desligado. Fale com a loja.' }];
+  if (!cfg?.pagamento_online) return [403, { erro: 'O pagamento pelo site está desligado. Fale com a loja.' }];
 
-  // Reaproveita a cobrança aberta (ela vale 24h).
-  const recente = p.link_criado_em && Date.now() - Date.parse(p.link_criado_em) < 23 * 3600e3;
-  if (recente && p.mp_checkout_url && ['created', 'action_required'].includes(p.mp_status)) {
-    return [200, { ...resumo, url: p.mp_checkout_url }];
+  const email = String(corpo.email || p.email || '').trim();
+  if (!EMAIL.test(email)) return [400, { erro: 'Informe um e-mail válido.' }];
+  const primeiroNome = p.comprador.trim().split(/\s+/)[0];
+
+  if (corpo.metodo === 'pix') {
+    // reaproveita o QR Code ainda válido (30 minutos)
+    const valido = p.mp_pix && p.mp_status === 'action_required' && Date.now() - Date.parse(p.link_criado_em) < 25 * 60e3;
+    if (valido) return [200, { ...resumo, pix: p.mp_pix }];
+
+    const { order, recusada } = await criarOrder(p,
+      { payment_method: { id: 'pix', type: 'bank_transfer' }, expiration_time: 'PT30M' },
+      { email, first_name: primeiroNome },
+      `${p.id}-pix-${p.mp_order_id || '0'}`, deps);
+    const m = order.transactions?.payments?.[0]?.payment_method;
+    if (recusada || !m?.qr_code) throw new Error(`Pix sem QR Code: ${JSON.stringify(order)}`);
+    const pix = { codigo: m.qr_code, imagem: m.qr_code_base64 || '' };
+    await guardar(db, p, order, { mp_pix: pix });
+    return [200, { ...resumo, pix }];
   }
 
-  const site = String(env.SITE_URL || '').replace(/\/+$/, '');
-  if (!env.MP_ACCESS_TOKEN || !site) throw new Error('Faltam os secrets MP_ACCESS_TOKEN ou SITE_URL');
-  const valor = Number(p.subtotal).toFixed(2);
+  if (corpo.metodo === 'cartao') {
+    const { token, bandeira, tipo, documento } = corpo;
+    if (!/^[\w-]{8,100}$/.test(token || '') || !/^[a-z_]{2,30}$/.test(bandeira || '') || !['credit_card', 'debit_card'].includes(tipo)) {
+      return [400, { erro: 'Confira os dados do cartão.' }];
+    }
+    const payer = { email };
+    if (documento?.number) payer.identification = { type: String(documento.type), number: String(documento.number) };
 
-  const r = await fetch(API, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`,
-      'Content-Type': 'application/json',
-      // clique duplo gera a mesma cobrança
-      'X-Idempotency-Key': `${p.id}-${p.mp_order_id || 'primeira'}`,
-    },
-    body: JSON.stringify({
-      type: 'online',
-      processing_mode: 'manual',
-      total_amount: valor,
-      external_reference: p.id,
-      expiration_time: 'P1D',
-      ...(p.email ? { payer: { email: p.email } } : {}),
-      items: [{ title: `Etiquetas escolares 2027 - pedido ${p.numero}`, quantity: 1, unit_price: valor }],
-      // Só há endereço de volta para pagamento aprovado.
-      config: { online: {
-        success_url: `${site}/pagamento?pedido=${chave}&r=sucesso`,
-        auto_return: 'approved',
-      } },
-    }),
-  });
-  const o = await r.json().catch(() => ({}));
-  if (!r.ok || !o.checkout_url) throw new Error(`Mercado Pago ${r.status}: ${JSON.stringify(o)}`);
+    const { order, recusada } = await criarOrder(p,
+      { payment_method: { id: bandeira, type: tipo, token, installments: 1 } }, // sempre à vista
+      payer, `card-${token}`, deps);
+    // recusa não é gravada: um Pix já gerado continua sendo acompanhado
+    if (!recusada) {
+      await guardar(db, p, order, { mp_pix: null });
+      await sincronizar(order.id, deps);
+    }
+    const atual = resumir(await buscar(db, chave));
+    const detalhe = order.transactions?.payments?.[0]?.status_detail || order.status_detail;
+    if (recusada || (!atual.pago && !atual.processando)) {
+      return [200, { ...atual, recusado: RECUSAS[detalhe] || 'Pagamento não aprovado. Tente outro cartão ou pague com Pix.' }];
+    }
+    return [200, atual];
+  }
 
-  const { error } = await db.from('pedidos').update({
-    mp_order_id: o.id, mp_checkout_url: o.checkout_url, mp_status: o.status,
-    mp_status_detail: o.status_detail, link_criado_em: new Date().toISOString(),
-  }).eq('id', p.id);
-  if (error) throw new Error(error.message);
-  return [200, { ...resumo, url: o.checkout_url }];
+  return [400, { erro: 'Escolha Pix ou cartão.' }];
 }
 
 async function hmac(segredo, texto) {

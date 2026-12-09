@@ -2,9 +2,11 @@ import { sb, configurado } from './supabase.js';
 import { $, $$, esc, brl, fone, digitos, capa, aviso, descreveQtd, unidade, encerrado, zapLink, uuid } from './util.js';
 
 const tela = $('#tela');
-const salvo = JSON.parse(sessionStorage.getItem('lpc') || 'null');
+// O pedido fica guardado neste navegador até o pagamento ser aprovado.
+let salvo = null;
+try { salvo = JSON.parse(localStorage.getItem('lpc')); } catch { /* sem armazenamento */ }
 const estado = salvo || { carrinho: [], dados: { recebimento: 'retirada', endereco: { cidade: 'Joinville' } }, chave: uuid(), nome: '', turma: '' };
-const salvar = () => sessionStorage.setItem('lpc', JSON.stringify(estado));
+const salvar = () => { try { localStorage.setItem('lpc', JSON.stringify(estado)); } catch { /* navegação privada */ } };
 
 let cfg, temas = [], produtos = [];
 let tema = null;
@@ -138,7 +140,7 @@ function telaDados() {
         <h2>Quem está comprando</h2>
         ${campo('comprador', 'Nome completo *', d.comprador, '', 'required minlength="3" maxlength="120" autocomplete="name"')}
         ${campo('whatsapp', 'WhatsApp com DDD *', d.whatsapp, 'meio', 'required inputmode="tel" autocomplete="tel-national" placeholder="(47) 99999-9999"')}
-        ${campo('email', 'E-mail (opcional)', d.email, 'meio', 'type="email" maxlength="150" autocomplete="email"')}
+        ${campo('email', cfg.pagamento_online ? 'E-mail *' : 'E-mail (opcional)', d.email, 'meio', `type="email" maxlength="150" autocomplete="email" ${cfg.pagamento_online ? 'required' : ''}`)}
       </div>
       <div class="card campos">
         <h2>Como quer receber</h2>
@@ -188,7 +190,7 @@ function telaDados() {
 }
 
 // ---------- 4. Confirmar ----------
-const rotulo = () => cfg.pagamento_online ? 'Confirmar pedido' : 'Confirmar reserva';
+const rotulo = () => cfg.pagamento_online ? 'Ir para o pagamento' : 'Confirmar reserva';
 
 function telaRevisao() {
   etapa(3);
@@ -204,7 +206,7 @@ function telaRevisao() {
         ${d.observacoes ? `<p class="muted">${esc(d.observacoes)}</p>` : ''}
       </div>
       <p class="alerta">${cfg.pagamento_online
-        ? `Depois de confirmar, você paga as etiquetas pelo Mercado Pago.${entrega ? ' A taxa de entrega é cobrada depois, pelo WhatsApp.' : ''}`
+        ? `Seu pedido só é confirmado depois do pagamento, por Pix ou cartão, aqui mesmo no site.${entrega ? ' A taxa de entrega é cobrada depois, pelo WhatsApp.' : ''}`
         : `Nenhum pagamento é feito aqui. Entraremos em contato pelo WhatsApp para cobrar${entrega ? ' e informar a taxa de entrega' : ''}.`}</p>
       <label class="opcao"><input type="checkbox" id="ok">Conferi os nomes e autorizo o contato pelo WhatsApp.</label>
       <input class="hp" id="site" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -219,6 +221,11 @@ function telaRevisao() {
     const botao = ev.currentTarget;
     botao.disabled = true;
     botao.textContent = 'Enviando…';
+    // se algo mudou desde o último envio, é um pedido novo
+    const assinatura = JSON.stringify([d, estado.carrinho]);
+    if (estado.enviado && estado.enviado !== assinatura) estado.chave = uuid();
+    estado.enviado = assinatura;
+    salvar();
     const { data, error } = await sb.rpc('criar_pedido', { p: {
       ...d, chave: estado.chave, itens: estado.carrinho, total_visto: arred(total()),
     } });
@@ -229,7 +236,6 @@ function telaRevisao() {
       return aviso(error.code === 'P0001' ? error.message : 'Não foi possível enviar. Verifique a internet e tente de novo.', true);
     }
     if (cfg.pagamento_online) {
-      sessionStorage.removeItem('lpc');
       location.assign(`/pagamento?pedido=${encodeURIComponent(estado.chave)}`);
       return;
     }
@@ -238,7 +244,7 @@ function telaRevisao() {
 }
 
 function telaSucesso(pedido, entrega) {
-  sessionStorage.removeItem('lpc');
+  try { localStorage.removeItem('lpc'); } catch { /* sem armazenamento */ }
   estado.carrinho = [];
   $('#etapas').hidden = true;
   const msg = `Oi! Acabei de fazer a reserva nº ${pedido.numero} de etiquetas escolares.`;

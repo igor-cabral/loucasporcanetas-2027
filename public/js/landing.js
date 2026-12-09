@@ -28,9 +28,9 @@ if (sb) {
 
   const c = cfg.data;
   if (c?.pagamento_online) {
-    $('#txtPagar').textContent = 'Pagamento pelo Mercado Pago, na hora do pedido.';
-    $('#passoPagar').innerHTML = '<h3>Pague online</h3><p>Na hora, pelo Mercado Pago.</p>';
-    $('#faqPagar').textContent = 'Sim. Ao confirmar o pedido, você paga as etiquetas pelo Mercado Pago. Se escolher entrega, a taxa é cobrada depois pelo WhatsApp.';
+    $('#txtPagar').textContent = 'Pague com Pix ou cartão, aqui mesmo no site.';
+    $('#passoPagar').innerHTML = '<h3>Pague no site</h3><p>Pix, débito ou crédito à vista.</p>';
+    $('#faqPagar').textContent = 'Sim. O pedido é confirmado quando o pagamento das etiquetas é aprovado. Se escolher entrega, a taxa é cobrada depois pelo WhatsApp.';
   }
   if (c) {
     if (encerrado(c)) {
