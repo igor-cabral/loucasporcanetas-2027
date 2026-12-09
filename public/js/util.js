@@ -47,7 +47,7 @@ export function aviso(msg, erro = false) {
 
 export const capa = (url, nome) => url
   ? `<img src="${esc(url)}" alt="${esc(nome)}" loading="lazy">`
-  : `<div class="sem-foto" aria-hidden="true"><img src="/img/caneta.png" alt=""></div>`;
+  : `<div class="sem-foto" aria-hidden="true"><img src="/img/logo.png" alt=""></div>`;
 
 // Funciona também em celulares antigos e em testes sem HTTPS (onde não há crypto.randomUUID).
 export const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>

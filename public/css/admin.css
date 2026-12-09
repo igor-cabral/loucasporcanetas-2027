@@ -1,4 +1,4 @@
-.login{min-height:100vh;display:grid;place-items:center;padding:18px}
+.login{min-height:80vh;display:grid;place-items:center;padding:18px}
 .login form{width:min(360px,100%)}
 .login img{width:220px;margin:0 auto}
 .nav{background:#fff;border-bottom:1px solid var(--linha);position:sticky;top:0;z-index:5;padding:8px 0}

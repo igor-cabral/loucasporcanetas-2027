@@ -250,7 +250,7 @@ function telaSucesso(pedido, entrega) {
   const msg = `Oi! Acabei de fazer a reserva nº ${pedido.numero} de etiquetas escolares.`;
   tela.innerHTML = `
     <div class="card sucesso">
-      <img src="/img/caneta.png" alt="">
+      <img src="/img/logo.png" alt="">
       <h1>Reserva confirmada!</h1>
       <p>Seu pedido é o <b>nº ${esc(pedido.numero)}</b></p>
       <p>Total: <b>${brl(pedido.subtotal)}</b>${entrega ? ' + entrega a calcular' : ''}</p>

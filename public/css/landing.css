@@ -86,6 +86,7 @@ details p{padding-bottom:16px;max-width:60ch}
 .fixo{position:fixed;left:14px;right:14px;bottom:14px;z-index:9;box-shadow:0 6px 18px #0004}
 .fixo:not(.visivel){display:none}
 @media(min-width:620px){.fixo{display:none!important}}
+footer{margin-top:0}
 @media(max-width:619px){footer{padding-bottom:90px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.et{animation:none}}
 section.wrap{padding-top:60px;padding-bottom:60px}

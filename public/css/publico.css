@@ -43,3 +43,4 @@ section{padding:26px 0}
 #pix .qr{width:230px;margin:0 auto 14px}
 #pix textarea{font-size:13px;margin-bottom:10px;resize:none;word-break:break-all}
 #pix input{margin-bottom:10px}
+body>main.wrap{min-height:calc(100vh - 230px)}

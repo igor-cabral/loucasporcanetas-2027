@@ -19,7 +19,7 @@ function mensagem(titulo, texto, botoes = '') {
   tela.hidden = false;
   const zap = cfg.whatsapp_loja
     ? `<a class="btn sec" target="_blank" rel="noopener" href="${esc(zapLink(cfg.whatsapp_loja))}">Falar no WhatsApp</a>` : '';
-  tela.innerHTML = `<img src="/img/caneta.png" alt=""><h1>${titulo}</h1><p>${texto}</p><br>
+  tela.innerHTML = `<img src="/img/logo.png" alt=""><h1>${titulo}</h1><p>${texto}</p><br>
     <div class="linha" style="justify-content:center">${botoes}${zap}<a class="btn sec" href="/">Início</a></div>`;
 }
 
